@@ -2477,7 +2477,7 @@ function vistaEquipo(e,ctx){
     h+='<p class="sub">Manuales — toca para abrir:</p>';
     e.d.forEach(function(x,i){h+='<a class="btn" data-i="'+i+'" href="'+esc(x.u)+'">'+esc(x.t)+'</a>'});
   }else{
-    h+='<p class="sub">El manual de este equipo aún no está disponible. Consulta a tu técnico de Biodist.</p>';
+    h+='<p class="sub">'+(ctx.ajeno?'Este equipo no está en la lista de tu hospital, por eso no se muestra su manual. Avisa a tu técnico de Biodist.':'El manual de este equipo aún no está disponible. Consulta a tu técnico de Biodist.')+'</p>';
   }
   h+='</div>';
   var msg="Hola, solicito servicio para el equipo "+e.n+(serie?", serie "+serie:", serie: ")+".\nHospital: "+hosp+"\nÁrea: "+area+"\nFalla: ";
@@ -2541,13 +2541,12 @@ function ruta(c){
   }
   if(q.has("e")){
     var eq=buscar(q.get("e"));
-    if(s.g||(eq&&c.d.m&&c.d.m[eq.c]!==undefined)){
-      cuenta((q.has("ver")?"/lista/":"/qr/")+(eq?eq.c:"no-encontrado-"+norm(q.get("e"))),eq?eq.n:"Código no encontrado");
-      var ctx={serie:limpiaSerie(q.get("s")),hosp:limpiaTexto(q.get("h")),area:limpiaTexto(q.get("a"))};
-      if(!s.g)ctx.volver=function(){vistaHospital(s.h,c.d)};
-      return vistaEquipo(eq,ctx);
-    }
-    cuenta("/hosp/"+s.h,"Hospital "+s.h);return vistaHospital(s.h,c.d);
+    var ajeno=!!eq&&!s.g&&!(c.d.m&&c.d.m[eq.c]!==undefined)&&!c.d.e.some(function(x){return norm(x[0])===eq.c});
+    cuenta((q.has("ver")?"/lista/":"/qr/")+(eq?eq.c:"no-encontrado-"+norm(q.get("e"))),eq?eq.n:"Código no encontrado");
+    var ctx={serie:limpiaSerie(q.get("s")),hosp:limpiaTexto(q.get("h")),area:limpiaTexto(q.get("a"))};
+    ctx.ajeno=ajeno;
+    if(!s.g)ctx.volver=function(){vistaHospital(s.h,c.d)};
+    return vistaEquipo(eq,ctx);
   }
   if(s.g){cuenta("/","Lista de equipos");return vistaLista(c.G);}
   cuenta("/hosp/"+s.h,"Hospital "+s.h);vistaHospital(s.h,c.d);
@@ -2595,7 +2594,7 @@ function vistaHospital(id,d){
     app.innerHTML=h;
     var b=document.getElementById("b"),l=document.getElementById("l");
     function filtra(){
-      var t=b?norm(b.value):"",out="",ult="";
+      var t=b?norm(b.value):"",out="",ult=null;
       lista.forEach(function(x,i){
         if(t&&norm(x.m.n+" "+x.s+" "+x.a).indexOf(t)<0)return;
         if(x.a!==ult){out+='<div class="area">'+esc(x.a||"SIN ÁREA")+'</div>';ult=x.a;}
@@ -2606,11 +2605,17 @@ function vistaHospital(id,d){
     if(b)b.oninput=filtra;filtra();
     l.addEventListener("click",function(ev){
       var a=ev.target.closest("a[data-i]");if(!a)return;ev.preventDefault();
-      var x=lista[+a.getAttribute("data-i")];y=window.scrollY;
+      var i=+a.getAttribute("data-i"),x=lista[i];y=window.scrollY;
       cuenta("/hosp/"+id+"/"+x.m.c,d.n+" · "+x.m.n,true);
-      vistaEquipo(x.m,{serie:x.s,hosp:d.n,area:x.a,volver:function(){pinta();window.scrollTo(0,y)}});
+      history.pushState({eq:i},"");abre(i);
     });
   }
+  function abre(i){var x=lista[i];vistaEquipo(x.m,{serie:x.s,hosp:d.n,area:x.a,volver:function(){history.back()}})}
+  // El botón "atrás" del teléfono regresa a la lista en vez de salir de la página
+  window.onpopstate=function(ev){
+    if(ev.state&&lista[ev.state.eq])return abre(ev.state.eq);
+    pinta();window.scrollTo(0,y);
+  };
   pinta();
 }
 
